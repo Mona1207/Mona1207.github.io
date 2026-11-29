@@ -11,6 +11,7 @@
   var MEM_FOCUS = window.MEM_FOCUS || { terms: [], jian: [], lun: [] };   // 重点条目下标
   var MEM_HL = window.MEM_HL || {};                                     // 'cat:idx' -> 荧光标注片段
   var CAT_NAME = { terms: '名词解释', jian: '简答题', lun: '论述题' };
+  var MEM_TOTAL = MEM.terms.length + MEM.jian.length + MEM.lun.length;
 
   function isFocus(cat, i) { return MEM_FOCUS[cat] && MEM_FOCUS[cat].indexOf(i) >= 0; }
   /* 把原文中的重点片段转成荧光笔标记：先转义再包 <mark>，只替换最短必要片段 */
@@ -204,7 +205,7 @@
       '<div class="hero">' +
         '<div class="hero-greet" id="greet"></div>' +
         '<div class="hero-title">马原期末 · 一战通关</div>' +
-        '<div class="hero-sub">章节题库 · 必考冲刺 · 背诵卡片 · 模拟考试<br>共收录 ' + TOTAL_Q + ' 道客观题 / 95 条必考速记 / 128 张背诵卡</div>' +
+        '<div class="hero-sub">章节题库 · 必考冲刺 · 背诵卡片 · 模拟考试<br>共收录 ' + TOTAL_Q + ' 道客观题 / ' + QD.bikao.single.length + ' 条必考速记 / ' + MEM_TOTAL + ' 张背诵卡</div>' +
         '<div class="hero-stats">' +
           '<div class="ring-wrap">' +
             '<svg width="84" height="84"><circle cx="42" cy="42" r="36" stroke="rgba(255,255,255,.22)" stroke-width="7" fill="none"/>' +
@@ -228,7 +229,7 @@
     var grid = el('<div class="entry-grid"></div>');
     var entries = [
       { tab: 'quiz', ico: '✎', bg: 'linear-gradient(135deg,#9E1B1B,#C04A2A)', h: '章节刷题', p: '绪论+七章 · 单选/多选/判断', go: function () { setActiveTab('quiz'); go('chapters', {}, '章节刷题', true); } },
-      { ico: '★', bg: 'linear-gradient(135deg,#C9862B,#E3B04B)', h: '必考冲刺', p: '95条速记 + 必考多选', tag: '高频', go: function () { go('bikaoHome', {}, '必考冲刺'); } },
+      { ico: '★', bg: 'linear-gradient(135deg,#C9862B,#E3B04B)', h: '必考冲刺', p: QD.bikao.single.length + '条速记 + 必考多选', tag: '高频', go: function () { go('bikaoHome', {}, '必考冲刺'); } },
       { tab: 'recite', ico: '❝', bg: 'linear-gradient(135deg,#5A4632,#8A6F4D)', h: '背诵模式', p: '名词解释 · 简答 · 论述', go: function () { setActiveTab('recite'); go('reciteHome', {}, '背诵模式', true); } },
       { tab: 'exam', ico: '⏱', bg: 'linear-gradient(135deg,#2E5E4E,#4A8A6A)', h: '模拟考试', p: '40题 · 45分钟 · 全真自测', go: function () { setActiveTab('exam'); go('examSetup', {}, '模拟考试', true); } },
       { ico: '✗', bg: 'linear-gradient(135deg,#A03A3A,#C46A5A)', h: '错题本', p: wrong + ' 道待攻克 · 久错 ' + repWrongIds().length + ' 道', tag: wrong ? '待复习' : '', go: function () { go('wrongBook', { st: 'pending' }, '错题本'); } },
@@ -328,8 +329,8 @@
   VIEWS.bikaoHome = function (root) {
     var wrap = el('<div class="type-list"></div>');
     var items = [
-      { ico: '★', bg: 'linear-gradient(135deg,#C9862B,#E3B04B)', h: '必考速记卡', p: '95 个期末必考知识点 · 看题回忆答案', n: '95 条', go: function () { go('quick', {}, '必考速记'); } },
-      { ico: 'M', bg: 'linear-gradient(135deg,#9E1B1B,#C04A2A)', h: '必考多选题', p: '15 道历年必考多选 · 直接开刷', n: '15 题', go: function () { go('player', { questions: bikaoMulti.map(function (q) { return q.id; }), mode: 'chapter' }, '必考多选题'); } }
+      { ico: '★', bg: 'linear-gradient(135deg,#C9862B,#E3B04B)', h: '必考速记卡', p: QD.bikao.single.length + ' 个期末必考知识点 · 看题回忆答案', n: QD.bikao.single.length + ' 条', go: function () { go('quick', {}, '必考速记'); } },
+      { ico: 'M', bg: 'linear-gradient(135deg,#9E1B1B,#C04A2A)', h: '必考多选题', p: QD.bikao.multi.length + ' 道历年必考多选 · 直接开刷', n: QD.bikao.multi.length + ' 题', go: function () { go('player', { questions: bikaoMulti.map(function (q) { return q.id; }), mode: 'chapter' }, '必考多选题'); } }
     ];
     items.forEach(function (tp) {
       var card = el('<div class="type-card"><div class="type-ico" style="background:' + tp.bg + '">' + tp.ico + '</div>' +
@@ -434,7 +435,7 @@
 
       // 题卡
       var h = hist[q.id];
-      var tryTxt = h && h.n ? '<span class="qchip info">第 ' + (h.n + 1) + ' 次作答</span>' : '';
+      var tryTxt = h && h.n ? '<span class="qchip info">第 ' + ((st && st.locked) ? h.n : h.n + 1) + ' 次作答</span>' : '';
       var card = el('<div class="qcard"><span class="q-type">' + TYPE_NAME[q.type] + '</span>' + qChip(q.id) + tryTxt + '<div class="q-stem">' + esc(q.q) + '</div></div>');
       root.appendChild(card);
 
@@ -703,9 +704,9 @@
    * ================================================== */
   VIEWS.reciteHome = function (root) {
     var cats = [
-      { key: 'terms', h: '名词解释', p: '82 个核心概念 · 考试默写题源', n: MEM.terms.length, ico: '名', bg: 'linear-gradient(135deg,#9E1B1B,#C04A2A)' },
-      { key: 'jian', h: '简答题', p: '32 道高频简答 · 按点拿分', n: MEM.jian.length, ico: '简', bg: 'linear-gradient(135deg,#C9862B,#E3B04B)' },
-      { key: 'lun', h: '论述题', p: '14 道压轴论述 · 背熟直接默写', n: MEM.lun.length, ico: '论', bg: 'linear-gradient(135deg,#2E5E4E,#4A8A6A)' }
+      { key: 'terms', h: '名词解释', p: MEM.terms.length + ' 个核心概念 · 考试默写题源', n: MEM.terms.length, ico: '名', bg: 'linear-gradient(135deg,#9E1B1B,#C04A2A)' },
+      { key: 'jian', h: '简答题', p: MEM.jian.length + ' 道高频简答 · 按点拿分', n: MEM.jian.length, ico: '简', bg: 'linear-gradient(135deg,#C9862B,#E3B04B)' },
+      { key: 'lun', h: '论述题', p: MEM.lun.length + ' 道压轴论述 · 背熟直接默写', n: MEM.lun.length, ico: '论', bg: 'linear-gradient(135deg,#2E5E4E,#4A8A6A)' }
     ];
     var wrap = el('<div class="type-list"></div>');
     cats.forEach(function (c) {
@@ -725,12 +726,12 @@
     root.appendChild(wrap);
 
     root.appendChild(el('<div class="section-title">背诵菜单<small>按重点 / 掌握情况挑着背</small></div>'));
-    var todoN = MEM.terms.length + MEM.jian.length + MEM.lun.length - Object.keys(reciteDone).length;
+    var todoN = MEM_TOTAL - Object.keys(reciteDone).length;
     var focusN = (MEM_FOCUS.terms || []).length + (MEM_FOCUS.jian || []).length + (MEM_FOCUS.lun || []).length;
     var menu = el('<div class="menu-list">' +
       '<div class="menu-item" id="r-focus"><div class="m-ico" style="background:#FDF6E3">★</div>重点条目速背<span class="m-badge">' + focusN + ' 条</span></div>' +
       '<div class="menu-item" id="r-todo"><div class="m-ico" style="background:var(--red-bg)">◻</div>还没掌握的<span class="m-badge">' + todoN + ' 条</span></div>' +
-      '<div class="menu-item" id="r-all"><div class="m-ico" style="background:var(--green-bg)">≡</div>完整目录<span class="m-arrow">128 条全在这 ›</span></div>' +
+      '<div class="menu-item" id="r-all"><div class="m-ico" style="background:var(--green-bg)">≡</div>完整目录<span class="m-arrow">' + MEM_TOTAL + ' 条全在这 ›</span></div>' +
       '</div>');
     root.appendChild(menu);
     menu.querySelector('#r-focus').addEventListener('click', function () { go('reciteList', { cat: 'all', f: 'focus' }, '重点条目速背'); });
@@ -940,7 +941,7 @@
       var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
       if (stats.days[key]) { streak++; d.setDate(d.getDate() - 1); } else break;
     }
-    var reciteTotal = MEM.terms.length + MEM.jian.length + MEM.lun.length;
+    var reciteTotal = MEM_TOTAL;
     var reciteDoneN = Object.keys(reciteDone).length;
 
     var bestExam = stats.exams.reduce(function (m, e) { return Math.max(m, e.full ? Math.round(e.score / e.full * 100) : 0); }, 0);
