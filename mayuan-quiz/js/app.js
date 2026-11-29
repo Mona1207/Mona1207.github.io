@@ -35,6 +35,8 @@
   var favBook = load('myq_fav', {});         // id -> 1
   var reciteDone = load('myq_recite', {});   // key -> 1
   var stats = load('myq_stats', { total: 0, right: 0, days: {}, exams: [] });
+  var settings = load('myq_settings', { autoNext: true });   // 答题设置：autoNext=答完自动跳题
+  function saveSettings() { save('myq_settings', settings); }
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function recordAnswer(q, right) {
@@ -72,6 +74,7 @@
 
   function go(name, params, title, isTab) {
     if (current && current.timerId) { clearInterval(current.timerId); }
+    if (current && current.autoT) { clearTimeout(current.autoT); }
     if (current && !isTab) navStack.push(current);
     if (isTab) navStack = [];
     current = { name: name, params: params || {} };
@@ -82,6 +85,7 @@
   }
   function back() {
     if (current && current.timerId) { clearInterval(current.timerId); current.timerId = null; }
+    if (current && current.autoT) { clearTimeout(current.autoT); current.autoT = null; }
     var prev = navStack.pop();
     if (!prev) return;
     current = prev;
@@ -282,7 +286,7 @@
       root.innerHTML = '';
       var item = QD.bikao.single[state.order[state.idx]];
       var head = el('<div class="quiz-head"><div class="quiz-progress"><div class="bar"><i style="width:' + pct(state.idx + 1, state.order.length) + '%"></i></div>' +
-        '<div class="txt"><span>必考速记</span><span>' + (state.idx + 1) + ' / ' + state.order.length + '</span></div></div>');
+        '<div class="txt"><span>必考速记</span><span>' + (state.idx + 1) + ' / ' + state.order.length + '</span></div></div></div>');
       root.appendChild(head);
 
       var card = el('<div class="quick-card"><div class="qc-q">' + esc(item.q) + '？</div>' +
@@ -326,6 +330,7 @@
 
     function draw() {
       if (timerInt) { clearInterval(timerInt); timerInt = null; }
+      if (state._autoT) { clearTimeout(state._autoT); state._autoT = null; }   // 手动翻页时取消待执行的自动跳题
       root.innerHTML = '';
       var q = curQ();
       var st = state.answers[q.id];
@@ -336,9 +341,15 @@
         '<div class="quiz-actions">' +
         (isExam ? '<span class="exam-timer" id="exam-timer">--:--</span>' : '') +
         '<button class="mini-btn' + (favBook[q.id] ? ' on' : '') + '" id="btn-fav">' + (favBook[q.id] ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+        (isExam ? '' : '<button class="mini-btn' + (settings.autoNext ? ' on' : '') + '" id="btn-auto">' + (settings.autoNext ? '⚡ 自动' : '⚡ 手动') + '</button>') +
         '<button class="mini-btn" id="btn-sheet">答题卡</button></div></div>';
       var head = el(headHtml);
       root.appendChild(head);
+      if (!isExam) head.querySelector('#btn-auto').addEventListener('click', function () {
+        settings.autoNext = !settings.autoNext; saveSettings();
+        toast(settings.autoNext ? '已开启：答完自动跳下一题' : '已关闭自动跳题');
+        draw();
+      });
       head.querySelector('#btn-fav').addEventListener('click', function () {
         if (favBook[q.id]) { delete favBook[q.id]; toast('已取消收藏'); } else { favBook[q.id] = 1; toast('已收藏'); }
         save('myq_fav', favBook); draw();
@@ -444,6 +455,16 @@
       state.answers[q.id] = { sel: sel, locked: true, right: right };
       if (!isExam) recordAnswer(q, right);
       draw();
+      // 自动跳题：判分后短暂停留（答错停久一点便于看清正确答案），再进入下一题
+      if (!isExam && settings.autoNext) {
+        var delay = right ? 800 : 1500;
+        var autoT = setTimeout(function () {
+          if (!current || current.name !== 'player' || current.params !== params) return;
+          if (state.idx < qs.length - 1) { state.idx++; draw(); }
+          else { toast('本轮刷题完成，继续保持！'); back(); }
+        }, delay);
+        state._autoT = autoT; current.autoT = autoT;
+      }
     }
 
     function paintChoice(card, q, st) {
@@ -524,7 +545,7 @@
   /* ==================================================
    * 视图：错题本 / 收藏
    * ================================================== */
-  function questionBook(root, ids, emptyMsg) {
+  function questionBook(root, ids, emptyMsg, label) {
     if (!ids.length) {
       root.appendChild(el('<div class="empty"><div class="e-emoji">🎉</div><p>' + emptyMsg + '</p></div>'));
       return;
@@ -542,7 +563,7 @@
       list.appendChild(card);
     });
     root.appendChild(list);
-    var allBtn = el('<button class="btn btn-primary" style="width:100%;margin-top:16px">全部重练（' + ids.length + ' 题）</button>');
+    var allBtn = el('<button class="btn btn-primary" style="width:100%;margin-top:16px">' + (label || '全部') + '重练（' + ids.length + ' 题）</button>');
     allBtn.addEventListener('click', function () {
       go('player', { questions: shuffle(ids), mode: 'chapter' }, '重练');
     });
@@ -550,8 +571,31 @@
   }
 
   VIEWS.wrongBook = function (root) {
-    var ids = Object.keys(wrongBook).filter(function (k) { return QREG[k]; });
-    questionBook(root, ids, '太棒了，当前没有错题！<br>刷题中答错的题目会自动收录到这里。');
+    var allIds = Object.keys(wrongBook).filter(function (k) { return QREG[k]; });
+    var filter = 'all';
+    var TYPES = [['all', '全部'], ['single', '单选'], ['multi', '多选'], ['judge', '判断']];
+
+    function draw() {
+      root.innerHTML = '';
+      // 题型筛选条
+      var counts = { all: allIds.length, single: 0, multi: 0, judge: 0 };
+      allIds.forEach(function (id) { counts[QREG[id].type]++; });
+      var seg = el('<div class="seg"></div>');
+      TYPES.forEach(function (p) {
+        var b = el('<button class="seg-btn' + (filter === p[0] ? ' active' : '') + '">' + p[1] + '<small>' + counts[p[0]] + '</small></button>');
+        b.addEventListener('click', function () { filter = p[0]; draw(); });
+        seg.appendChild(b);
+      });
+      root.appendChild(seg);
+
+      var ids = filter === 'all' ? allIds : allIds.filter(function (id) { return QREG[id].type === filter; });
+      var emptyMsg = filter === 'all'
+        ? '太棒了，当前没有错题！<br>刷题中答错的题目会自动收录到这里。'
+        : '这一类暂时没有错题，继续保持！';
+      var label = filter === 'all' ? '全部' : '本类';
+      questionBook(root, ids, emptyMsg, label);
+    }
+    draw();
   };
   VIEWS.favBook = function (root) {
     var ids = Object.keys(favBook).filter(function (k) { return QREG[k]; });
@@ -591,7 +635,7 @@
       var front = params.cat === 'terms' ? item.term : item.q;
 
       var head = el('<div class="quiz-head"><div class="quiz-progress"><div class="bar"><i style="width:' + pct(state.idx + 1, state.order.length) + '%"></i></div>' +
-        '<div class="txt"><span>' + catName + '</span><span>' + (state.idx + 1) + ' / ' + state.order.length + '</span></div></div>');
+        '<div class="txt"><span>' + catName + '</span><span>' + (state.idx + 1) + ' / ' + state.order.length + '</span></div></div></div>');
       root.appendChild(head);
 
       var stage = el('<div class="recite-stage"></div>');
@@ -731,7 +775,6 @@
       '<div class="menu-item" id="m-wrong"><div class="m-ico" style="background:var(--red-bg)">✗</div>错题本<span class="m-badge">' + wrongCount() + '</span></div>' +
       '<div class="menu-item" id="m-fav"><div class="m-ico" style="background:#FDF6E3">★</div>我的收藏<span class="m-badge">' + favCount() + '</span></div>' +
       '<div class="menu-item" id="m-exams"><div class="m-ico" style="background:var(--green-bg)">⏱</div>模考记录<span class="m-badge">' + stats.exams.length + ' 次</span></div>' +
-      '<div class="menu-item danger" id="m-clear"><div class="m-ico" style="background:#F3E5E0">🗑</div><span class="danger">清空学习数据</span></div>' +
       '</div>');
     root.appendChild(menu);
     menu.querySelector('#m-wrong').addEventListener('click', function () { go('wrongBook', {}, '错题本'); });
@@ -740,9 +783,29 @@
       if (!stats.exams.length) { toast('还没有模考记录'); return; }
       go('examHistory', {}, '模考记录');
     });
-    menu.querySelector('#m-clear').addEventListener('click', function () {
+
+    root.appendChild(el('<div class="section-title">设置与数据</div>'));
+    var menu2 = el('<div class="menu-list">' +
+      '<div class="menu-item" id="m-auto"><div class="m-ico" style="background:#FDF6E3">⚡</div>答完自动跳题<span class="m-badge">' + (settings.autoNext ? '开' : '关') + '</span></div>' +
+      '<div class="menu-item" id="m-export"><div class="m-ico" style="background:var(--green-bg)">⇩</div>导出学习数据<span class="m-arrow">备份为 JSON ›</span></div>' +
+      '<div class="menu-item" id="m-import"><div class="m-ico" style="background:var(--green-bg)">⇧</div>导入学习数据<span class="m-arrow">从备份恢复 ›</span></div>' +
+      '<div class="menu-item danger" id="m-clear"><div class="m-ico" style="background:#F3E5E0">🗑</div><span class="danger">清空学习数据</span></div>' +
+      '</div>');
+    root.appendChild(menu2);
+    var fileIn = el('<input type="file" id="import-file" accept=".json,application/json" style="display:none">');
+    root.appendChild(fileIn);
+    fileIn.addEventListener('change', importData);
+    menu2.querySelector('#m-auto').addEventListener('click', function () {
+      settings.autoNext = !settings.autoNext; saveSettings();
+      toast(settings.autoNext ? '已开启：答完自动跳下一题' : '已关闭自动跳题');
+      render();
+    });
+    menu2.querySelector('#m-export').addEventListener('click', exportData);
+    menu2.querySelector('#m-import').addEventListener('click', function () { fileIn.value = ''; fileIn.click(); });
+    menu2.querySelector('#m-clear').addEventListener('click', function () {
       if (confirm('确定清空全部刷题进度、错题、收藏和背诵记录吗？此操作不可恢复。')) {
         ['myq_progress', 'myq_wrong', 'myq_fav', 'myq_recite', 'myq_stats'].forEach(function (k) { localStorage.removeItem(k); });
+        if (current && current.autoT) { clearTimeout(current.autoT); }
         progress = {}; wrongBook = {}; favBook = {}; reciteDone = {};
         stats = { total: 0, right: 0, days: {}, exams: [] };
         toast('已清空');
@@ -764,6 +827,40 @@
     });
     root.appendChild(list);
   };
+
+  /* ---------- 数据导入 / 导出 ---------- */
+  function exportData() {
+    var data = {
+      app: 'mayuan-quiz', version: 1, exportedAt: new Date().toISOString(),
+      progress: progress, wrong: wrongBook, fav: favBook, recite: reciteDone, stats: stats, settings: settings
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '马原刷题进度-' + today() + '.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast('已导出，请到下载目录查看');
+  }
+  function importData(ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var d;
+      try { d = JSON.parse(fr.result); } catch (e) { toast('文件不是有效的 JSON，导入失败'); return; }
+      if (!d || typeof d !== 'object' || !('progress' in d)) { toast('不是本站导出的备份文件，导入失败'); return; }
+      if (!confirm('导入将覆盖当前全部学习数据（进度、错题、收藏、背诵、模考记录），确定继续？')) return;
+      progress = d.progress || {}; wrongBook = d.wrong || {}; favBook = d.fav || {}; reciteDone = d.recite || {};
+      stats = Object.assign({ total: 0, right: 0, days: {}, exams: [] }, d.stats || {});
+      if (d.settings && typeof d.settings === 'object') settings = Object.assign({ autoNext: true }, d.settings);
+      save('myq_progress', progress); save('myq_wrong', wrongBook); save('myq_fav', favBook);
+      save('myq_recite', reciteDone); save('myq_stats', stats); saveSettings();
+      toast('导入成功，共 ' + Object.keys(progress).length + ' 条答题记录');
+      render();
+    };
+    fr.readAsText(f);
+  }
 
   /* ---------- 启动 ---------- */
   setActiveTab('home');
