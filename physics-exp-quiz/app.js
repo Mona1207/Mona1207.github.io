@@ -1,13 +1,13 @@
 // 大学物理实验期末刷题网站 主逻辑
 (function(){
 "use strict";
-const TYPE_LABEL = {choice:"选择题", fill:"填空题", judge:"判断题", short:"简答题"};
+const TYPE_LABEL = {choice:"选择题", fill:"填空题", judge:"判断题", short:"简答题", keti:"课后题"};
 const LETTERS = ["A","B","C","D","E","F"];
 
 // ---- 展开所有题目为扁平列表，附带实验信息 ----
 const ALL = [];
 QB_DATA.forEach((exp, ei)=>{
-  ["choice","fill","judge","short"].forEach(type=>{
+  ["choice","fill","judge","short","keti"].forEach(type=>{
     exp[type].forEach((q, qi)=>{
       ALL.push({expId:exp.id, expTitle:exp.title, book:exp.book, ei, type, qi, q});
     });
@@ -63,6 +63,7 @@ function renderHome(){
         <span class="chip">填空 ${exp.fill.length}</span>
         <span class="chip">判断 ${exp.judge.length}</span>
         <span class="chip">简答 ${exp.short.length}</span>
+        <span class="chip">课后题 ${exp.keti.length}</span>
       </div>
       <div class="prog"><i style="width:${pct}%"></i></div>
     </div>`;
@@ -97,6 +98,7 @@ function renderExp(ei){
     <div class="toolbar">
       <button class="btn" onclick="startQuiz(${ei},false,'fill')">只刷填空</button>
       <button class="btn" onclick="startQuiz(${ei},false,'judge')">只刷判断</button>
+      <button class="btn" onclick="startQuiz(${ei},false,'keti')">只刷课后题</button>
       <button class="btn ghost" onclick="startQuiz(${ei},false,'wrong')">🔁 错题重刷</button>
     </div>`;
 }
@@ -158,7 +160,7 @@ function renderQuestion(){
            ? `<div class="ans">【答案】${q.answer}</div>`
            : `<div class="ans">【答案】${q.answer}</div>` }
         ${ q.exp ? `<div class="exp">【解析】${q.exp}</div>` : "" }
-        ${ (it.type==="fill"||it.type==="short") ? `
+        ${ (it.type==="fill"||it.type==="short"||it.type==="keti") ? `
           <div class="qnav">
             <button class="btn" onclick="selfJudge(true)">✔ 我答对了</button>
             <button class="btn" onclick="selfJudge(false)">✘ 答错了/没答出</button>
