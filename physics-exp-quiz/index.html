@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>大学物理实验 · 期末刷题</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --ink:#1a1d21; --sub:#6b7280;
+  --accent:#1f4e79; --accent2:#2f6db3; --red:#c00000; --green:#15803d;
+  --line:#e5e7eb; --tag:#eef2f7;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:16px}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+a{color:var(--accent);text-decoration:none}
+
+header{position:sticky;top:0;z-index:50;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px}
+header .logo{font-weight:800;font-size:1.05rem;color:var(--accent);white-space:nowrap}
+header .stats{margin-left:auto;font-size:.8rem;color:var(--sub);white-space:nowrap}
+
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+
+/* 首页 */
+.home h1{font-size:1.35rem;margin:6px 0 2px}
+.home .desc{color:var(--sub);font-size:.85rem;margin-bottom:14px}
+.exp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.exp-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:.15s}
+.exp-card:hover{border-color:var(--accent2);box-shadow:0 2px 10px rgba(31,78,121,.08)}
+.exp-card .t{font-weight:700;font-size:.95rem;margin-bottom:4px}
+.exp-card .b{font-size:.75rem;color:var(--sub);margin-bottom:8px}
+.exp-card .meta{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:.7rem;background:var(--tag);color:var(--accent);border-radius:99px;padding:2px 8px}
+.exp-card .prog{margin-top:8px;height:5px;background:var(--line);border-radius:99px;overflow:hidden}
+.exp-card .prog i{display:block;height:100%;background:var(--accent2);border-radius:99px}
+.all-card{background:linear-gradient(135deg,#1f4e79,#2f6db3);color:#fff;border:none}
+.all-card .b{color:#cbd8e6}
+.all-card .chip{background:rgba(255,255,255,.18);color:#fff}
+.toolbar{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;font-size:.85rem;cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.ghost{color:var(--sub)}
+.btn:active{transform:scale(.97)}
+
+/* 刷题页 */
+.qhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.qhead .back{cursor:pointer;color:var(--accent);font-size:.9rem;white-space:nowrap}
+.qhead .title{font-weight:700;font-size:1rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qbar{height:5px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:12px}
+.qbar i{display:block;height:100%;background:var(--accent2);transition:.2s}
+.qmeta{display:flex;justify-content:space-between;font-size:.78rem;color:var(--sub);margin-bottom:10px}
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.qtype{display:inline-block;font-size:.7rem;background:var(--tag);color:var(--accent);border-radius:99px;padding:2px 10px;margin-bottom:10px}
+.qtext{font-size:1rem;font-weight:600;margin-bottom:14px;white-space:pre-wrap}
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fbfcfd;border-radius:10px;padding:11px 13px;margin-bottom:8px;font-size:.92rem;cursor:pointer;line-height:1.5}
+.opt .k{font-weight:700;color:var(--accent);margin-right:8px}
+.opt.right{border-color:var(--green);background:#f0fdf4}
+.opt.right .k{color:var(--green)}
+.opt.wrong{border-color:var(--red);background:#fef2f2}
+.opt.wrong .k{color:var(--red)}
+.opt:disabled{cursor:default}
+.answer-box{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px;display:none}
+.answer-box.show{display:block}
+.answer-box .ans{font-weight:700;color:var(--red);margin-bottom:6px}
+.answer-box .exp{font-size:.88rem;color:var(--sub)}
+.judge-btns{display:flex;gap:10px}
+.judge-btns .opt{flex:1;text-align:center;font-weight:700}
+.qnav{display:flex;gap:10px;margin-top:14px}
+.qnav .btn{flex:1}
+.reveal-btn{width:100%;margin-top:4px}
+
+/* 结果页 */
+.result{text-align:center;padding:40px 20px;background:var(--card);border-radius:14px;border:1px solid var(--line)}
+.result .big{font-size:2.6rem;font-weight:800;color:var(--accent)}
+.result .sub{color:var(--sub);margin:8px 0 20px}
+.marks{display:flex;gap:16px;justify-content:center;margin-bottom:20px;flex-wrap:wrap}
+.marks div{font-size:.85rem}
+.marks .g{color:var(--green);font-weight:700}
+.marks .r{color:var(--red);font-weight:700}
+
+footer{text-align:center;color:var(--sub);font-size:.72rem;padding:24px 10px}
+@media(max-width:520px){ .exp-grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">⚛ 大学物理实验 · 期末刷题</div>
+  <div class="stats" id="globalStats"></div>
+</header>
+<div class="wrap" id="app"></div>
+<footer>题库来源：《大学物理实验（第2版）》课本思考题 + 课程考试题库 + 题库答案完整版 · 共 <span id="totalCount"></span> 题</footer>
+<script src="questions.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
